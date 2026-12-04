@@ -1,0 +1,244 @@
+/* ============================================================
+   hud.css — play surface, simulated phone HUD, status pills
+   ============================================================ */
+#playSurface {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  background:
+    radial-gradient(120% 90% at 50% 30%, #1a2431 0%, #10161f 70%),
+    var(--bg-canvas);
+}
+
+#rangeCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+#hudLayer {
+  position: absolute; inset: 0;
+  pointer-events: none; z-index: 16;
+  transition: opacity 0.16s ease;
+}
+#hudLayer.phone-hud-dim .hud-control:not(#btnCancelRelease):not(#btnRecenterGyro) {
+  opacity: 0.36 !important;
+}
+#hudLayer.phone-hud-off .hud-control:not(#btnCancelRelease):not(#btnRecenterGyro) {
+  display: none !important;
+}
+
+.phone-hud-legend {
+  position: absolute;
+  bottom: 8px; right: 12px;
+  font-size: 9.5px; font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(151, 167, 186, 0.72);
+  background: rgba(13, 18, 26, 0.55);
+  border: 1px solid rgba(151, 167, 186, 0.16);
+  border-radius: 6px;
+  padding: 2px 7px;
+  pointer-events: none;
+  display: none;
+}
+body.hud-editing .phone-hud-legend,
+#hudLayer:not(.phone-hud-off) .phone-hud-legend {
+  display: block;
+}
+
+.hud-control {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  user-select: none; -webkit-user-select: none;
+}
+
+.hud-btn {
+  border-radius: 50%;
+  border: 1.5px solid rgba(237, 242, 247, 0.28);
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(38, 52, 70, 0.92), rgba(19, 26, 36, 0.92));
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #dfe9f2;
+  font-weight: 800;
+  font-family: var(--font);
+  text-align: center;
+  min-width: 44px; min-height: 44px;
+  transition: background-color 0.1s ease, border-color 0.1s ease, box-shadow 0.12s ease, transform 0.06s ease;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.hud-btn:active { transform: scale(0.94); }
+.hud-btn.is-active {
+  border-color: var(--accent);
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(232, 165, 59, 0.34), rgba(232, 165, 59, 0.16));
+  box-shadow: 0 0 0 3px rgba(232, 165, 59, 0.18), var(--shadow-1);
+}
+.hud-btn.is-reloading {
+  border-color: var(--info);
+  color: #dff0ff;
+  box-shadow: 0 0 0 3px rgba(77, 166, 255, 0.22), var(--shadow-1);
+}
+
+.hud-btn.fire-btn {
+  border-color: rgba(239, 83, 80, 0.55);
+  color: #ffd9d6;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(94, 38, 38, 0.92), rgba(43, 20, 20, 0.92));
+}
+.hud-btn.fire-btn.armed {
+  border-color: var(--accent);
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, rgba(232, 165, 59, 0.55), rgba(232, 165, 59, 0.28));
+  box-shadow: 0 0 0 4px rgba(232, 165, 59, 0.25), var(--shadow-1);
+  animation: pulseRing 1.6s infinite;
+}
+
+.hud-btn.cancel-btn {
+  border-color: var(--warn);
+  color: #ffd8bd;
+  background: linear-gradient(180deg, rgba(240, 146, 74, 0.36), rgba(140, 74, 32, 0.42));
+  border-radius: 12px;
+  width: auto !important; min-width: 120px; padding: 0 12px;
+}
+.hud-btn.cancel-btn .hud-plain { font-size: 11px; font-weight: 800; white-space: nowrap; }
+
+.hud-btn .hud-plain { font-size: 11px; font-weight: 800; padding: 0 10px; white-space: nowrap; }
+.hud-btn.recenter .hud-plain { font-size: 10.5px; }
+
+.hud-btn.editing-selected {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(232, 165, 59, 0.18), var(--shadow-1);
+}
+
+.hud-btn svg { width: 42%; height: 42%; pointer-events: none; display: block; }
+.hud-sub {
+  font-size: 8.5px; font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.05;
+  margin-top: 2px;
+  pointer-events: none;
+  color: rgba(223, 233, 242, 0.88);
+}
+
+/* Movement joystick */
+#joyMove {
+  border-radius: 50%;
+  border: 1.5px solid rgba(237, 242, 247, 0.22);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 60%),
+    rgba(15, 21, 29, 0.42);
+  box-shadow: var(--shadow-1), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  min-width: 72px; min-height: 72px;
+}
+#joyMove::before, #joyMove::after {
+  content: "";
+  position: absolute; left: 50%; top: 50%;
+  width: 46%; height: 1.5px;
+  transform: translate(-50%, -50%);
+  background: rgba(237, 242, 247, 0.10);
+  pointer-events: none;
+}
+#joyMove::after { transform: translate(-50%, -50%) rotate(90deg); }
+
+#joyKnob {
+  width: 42%; height: 42%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, #f4f8fc, #c6d2de 60%, #9fb0c0);
+  border: 1.5px solid rgba(10, 15, 22, 0.85);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+  transform: translate(0px, 0px);
+}
+
+/* Left-side status pills */
+#statusHud {
+  position: absolute;
+  top: 52px; left: calc(10px + var(--safe-left));
+  display: flex; flex-direction: column; gap: 5px;
+  pointer-events: none; z-index: 15;
+}
+.status-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--panel-glass);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-1);
+  font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 7px;
+  width: fit-content;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.pill-key { color: #d3e0ec; }
+.pill-ammo {
+  color: #edf2f7;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.pill-ammo.low { color: var(--warn); background: rgba(240, 146, 74, 0.16); }
+.pill-ammo.empty { color: var(--bad); background: rgba(239, 83, 80, 0.18); }
+
+.pill-tag {
+  color: var(--accent);
+  font-size: 9.5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(232, 165, 59, 0.14);
+  border: 1px solid rgba(232, 165, 59, 0.35);
+  letter-spacing: 0.06em;
+}
+.pill-pc {
+  font-size: 10.5px;
+  color: #a8c7e8;
+}
+#pillPcAim.locked {
+  border-color: rgba(62, 207, 138, 0.45);
+}
+#pillPcAim.locked .pill-pc {
+  color: var(--good);
+}
+
+.gun-prog {
+  width: 48px; height: 6px;
+  border-radius: 999px;
+  background: #1b2532;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.gun-prog-fill {
+  height: 100%; width: 0%;
+  background: var(--info);
+  transition: width 0.05s linear;
+}
+
+.hp-bar {
+  width: 62px; height: 8px;
+  background: #1c2733;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.hp-fill {
+  height: 100%; width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #55dd9d, #2fae74);
+  transition: width 0.25s ease;
+}
+
+@media (pointer: coarse) {
+  #pillPcAim { display: none; }
+}

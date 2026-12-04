@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<!-- ============================================================================
+  PUBG MOBILE SNIPING TUTOR — PC-adapted simulator teaching Phone Gameplay
+  Structure matches the modular multi-file layout:
+    css/             - base, topbar, hud, panels, sheet, three3d
+    js/core/         - config, math, storage, dom, state
+    js/sim/          - ballistics, physics, targets, player, projectiles, opponent
+    js/lessons/      - stages-a-e, stages-f-j, index
+    js/ui/           - hud, quick-controls, feedback, sheet, input, nav
+    js/render/       - scene, targets-view, overlays, inset, three3d/*
+    js/app.js        - stage loading, frame loop, boot
+    assets/vendor/   - three.min.js, GLTFLoader.js (kept as provided)
+============================================================================ -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1219" />
+  <title>PUBG Mobile Sniping Tutor — PC Practice for Phone Gameplay</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/topbar.css" />
+  <link rel="stylesheet" href="css/hud.css" />
+  <link rel="stylesheet" href="css/panels.css" />
+  <link rel="stylesheet" href="css/sheet.css" />
+  <link rel="stylesheet" href="css/three3d.css" />
+</head>
+<body>
+<div id="app">
+  <header id="topBar">
+    <div class="bar-group">
+      <button id="btnPrev" class="ui-btn" type="button" aria-label="Previous stage" title="Previous stage ([)">‹ Prev</button>
+      <span id="stageBadge" class="stage-badge" aria-live="polite">1 / 10</span>
+      <button id="btnNext" class="ui-btn primary" type="button" aria-label="Next stage" title="Next stage (])">Next ›</button>
+      <span id="stageTitle" class="stage-title">Basic Controls &amp; Aiming</span>
+    </div>
+    <nav id="stageStepper" class="stage-stepper" aria-label="Lesson stages"></nav>
+    <div class="bar-group">
+      <button id="btnRetry" class="ui-btn" type="button" title="Restart this stage">Retry</button>
+      <button id="btnReset" class="ui-btn" type="button" title="Reset all lessons">Reset</button>
+      <button id="btnAimMode" class="ui-btn" type="button" title="Switch PC mouse aim mode (M)">Mouse: Lock</button>
+      <button id="btnPhoneHud" class="ui-btn" type="button" title="Toggle Phone HUD Overlay visibility">Phone HUD</button>
+      <button id="btnMute" class="ui-btn icon-only" type="button" aria-label="Toggle sound" title="Toggle simulator sound">🔊</button>
+      <button id="btnSheet" class="ui-btn" type="button" title="Phone gameplay lesson guide &amp; PUBG settings (G)">Guide (G)</button>
+      <button id="btnHudEdit" class="ui-btn" type="button" title="Customize Phone HUD layout">Phone Layout</button>
+      <button id="btn3D" class="ui-btn primary" type="button" title="Toggle 3D rendering">3D</button>
+      <button id="btnModels3D" class="ui-btn" type="button" title="3D models &amp; grip calibration">Models</button>
+    </div>
+  </header>
+
+  <div id="workspace">
+    <main id="playSurface">
+      <canvas id="glCanvas"></canvas>
+      <canvas id="rangeCanvas"></canvas>
+
+      <div id="instructionPill" role="status" aria-live="polite">
+        <span class="pulse-dot"></span>
+        <span id="instructionText">Click range to lock mouse aim · Right-Click (F) to Scope · Left-Click (Space) to Fire.</span>
+      </div>
+
+      <aside id="threePanel" aria-label="3D models and grip calibration">
+        <div class="p3-head">
+          <span>3D MODELS — real person &amp; rifles</span>
+          <button class="p3-close" type="button" aria-label="Close 3D models panel">✕</button>
+        </div>
+        <div class="p3-body"></div>
+      </aside>
+
+      <div id="statusHud">
+        <div class="status-pill" id="pillWeapon">
+          <span id="txtWeapon" class="pill-key">Bolt Rifle (4x)</span>
+          <span id="txtAmmo" class="pill-ammo">5/5</span>
+          <span id="txtModeTag" class="pill-tag">TAP</span>
+          <div id="gunProgressWrap" class="gun-prog hidden-ctrl"><div id="gunProgressFill" class="gun-prog-fill"></div></div>
+        </div>
+        <div class="status-pill" id="pillPcAim">
+          <span id="txtPcAim" class="pill-pc">🖥️ Click range for Mouse Aim (Esc unlocks)</span>
+        </div>
+        <div class="status-pill hidden-ctrl" id="pillHealth">
+          <span class="pill-key">HP</span>
+          <div class="hp-bar"><div class="hp-fill" id="hpFill"></div></div>
+          <span id="txtHp">100</span>
+        </div>
+        <div class="status-pill hidden-ctrl" id="pillExposure">
+          <span id="txtExposure">COVERED</span>
+        </div>
+      </div>
+
+      <div id="feedbackBanner" role="status" aria-live="polite">
+        <span class="fb-glyph" id="fbGlyph" aria-hidden="true"></span>
+        <div class="fb-text">
+          <span class="fb-title" id="fbTitle">Shot Result</span>
+          <span id="fbBody">Details appear here.</span>
+        </div>
+        <div class="fb-actions">
+          <button id="btnReplay" class="mini-btn accent" type="button" title="Slow-motion trajectory replay (T)">Replay (T)</button>
+          <button id="btnDismissFb" class="mini-btn" type="button" aria-label="Dismiss feedback">✕</button>
+        </div>
+      </div>
+
+      <div id="insetPanel">
+        <div class="inset-head">
+          <span id="insetTitle">Ballistic View</span>
+          <div class="inset-tabs">
+            <button id="tabSide" class="inset-tab active" type="button">Drop</button>
+            <button id="tabTop" class="inset-tab" type="button">Lead</button>
+            <button id="btnCloseInset" class="inset-tab" type="button" aria-label="Close inset">✕</button>
+          </div>
+        </div>
+        <canvas id="insetCanvas"></canvas>
+      </div>
+
+      <div id="bottomDock">
+        <div id="stageQuickControls"></div>
+        <div id="pcKeyStrip" aria-label="PC Simulator Controls"></div>
+      </div>
+
+      <div id="editorToolbar">
+        <div class="ed-row">
+          <strong class="ed-title">📱 Phone HUD Layout Editor (Practice Model)</strong>
+          <div class="ed-btns">
+            <button id="edPreset2" class="mini-btn" type="button">2-Thumb</button>
+            <button id="edPreset3" class="mini-btn" type="button">3-Finger</button>
+            <button id="edRestore" class="mini-btn" type="button">Default</button>
+            <button id="edDone" class="mini-btn accent" type="button">Done ✓</button>
+          </div>
+        </div>
+        <div class="ed-row">
+          <span id="edSelectedLabel" class="ed-hint">Click any simulated phone button to drag, resize, or change opacity.</span>
+        </div>
+        <div class="ed-row ed-controls">
+          <label class="ed-slider">
+            <span>Size</span><input id="edSize" type="range" min="0.75" max="1.4" step="0.05" value="1" />
+          </label>
+          <label class="ed-slider">
+            <span>Opacity</span><input id="edOpacity" type="range" min="0.35" max="1" step="0.05" value="0.9" />
+          </label>
+          <button id="edToggleLeftFire" class="mini-btn" type="button">Left Fire: Off</button>
+        </div>
+      </div>
+
+      <div id="hudLayer">
+        <div id="phoneHudLegend" class="phone-hud-legend">📱 Phone HUD Overlay</div>
+
+        <div id="joyMove" class="hud-control" data-ctrl="joyMove">
+          <div id="joyKnob"></div>
+        </div>
+
+        <button id="btnFireLeft" class="hud-control hud-btn fire-btn" data-ctrl="btnFireLeft" type="button" aria-label="Phone Fire (left trigger)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="6.5"></circle>
+            <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"></path>
+            <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span class="hud-sub">FIRE L</span>
+        </button>
+
+        <button id="btnFireRight" class="hud-control hud-btn fire-btn" data-ctrl="btnFireRight" type="button" aria-label="Phone Primary Fire">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="6.5"></circle>
+            <path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"></path>
+            <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span class="hud-sub">FIRE</span>
+        </button>
+
+        <button id="btnScope" class="hud-control hud-btn" data-ctrl="btnScope" type="button" aria-label="Phone Scope / ADS">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8"></circle>
+            <path d="M12 4.5v15M4.5 12h15"></path>
+            <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"></circle>
+          </svg>
+          <span class="hud-sub" id="lblScope">SCOPE</span>
+        </button>
+
+        <button id="btnCrouch" class="hud-control hud-btn" data-ctrl="btnCrouch" type="button" aria-label="Phone Crouch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 8l6 5 6-5"></path>
+            <path d="M6 14l6 5 6-5"></path>
+          </svg>
+          <span class="hud-sub">CROUCH</span>
+        </button>
+
+        <button id="btnReload" class="hud-control hud-btn" data-ctrl="btnReload" type="button" aria-label="Phone Reload">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
+            <path d="M20 4v5h-5"></path>
+          </svg>
+          <span class="hud-sub" id="lblReload">RELOAD</span>
+        </button>
+
+        <button id="btnPeekLeft" class="hud-control hud-btn" data-ctrl="btnPeekLeft" type="button" aria-label="Phone Peek left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H7"></path>
+            <path d="M12 7l-5 5 5 5"></path>
+          </svg>
+          <span class="hud-sub">PEEK</span>
+        </button>
+
+        <button id="btnPeekRight" class="hud-control hud-btn" data-ctrl="btnPeekRight" type="button" aria-label="Phone Peek right">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h12"></path>
+            <path d="M12 7l5 5-5 5"></path>
+          </svg>
+          <span class="hud-sub">PEEK</span>
+        </button>
+
+        <button id="btnWeapon" class="hud-control hud-btn" data-ctrl="btnWeapon" type="button" aria-label="Phone Weapon switch">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 9h13l-3-3M4 9l3 3"></path>
+            <path d="M20 15H7l3 3M20 15l-3-3"></path>
+          </svg>
+          <span class="hud-sub" id="lblWeapon">SR → AR</span>
+        </button>
+
+        <button id="btnHeal" class="hud-control hud-btn" data-ctrl="btnHeal" type="button" aria-label="Phone Heal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5"></circle>
+            <path d="M12 8.5v7M8.5 12h7"></path>
+          </svg>
+          <span class="hud-sub">+ HEAL</span>
+        </button>
+
+        <button id="btnCancelRelease" class="hud-control hud-btn cancel-btn hidden-ctrl" type="button" style="left:50%; top:34%;">
+          <span class="hud-plain">✕ CANCEL SHOT (RMB / X)</span>
+        </button>
+
+        <button id="btnRecenterGyro" class="hud-control hud-btn hidden-ctrl" type="button" style="left:50%; top:18%;">
+          <span class="hud-plain">◎ RECENTER GYRO</span>
+        </button>
+      </div>
+
+      <div id="portraitGuard">
+        <div class="rotate-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="7" width="16" height="10" rx="2"></rect>
+            <path d="M9 12h6"></path>
+          </svg>
+        </div>
+        <h2>Landscape orientation recommended</h2>
+        <p>
+          PUBG Mobile sniping is played horizontally in landscape mode. Widen your browser window or rotate your device for the full view.
+        </p>
+        <button id="btnPortraitFallback" class="ui-btn primary" type="button">Continue Anyway</button>
+      </div>
+    </main>
+
+    <aside id="sideSheet" aria-label="Phone Gameplay Guide and PUBG Mobile Settings">
+      <div class="sheet-head">
+        <div class="sheet-tabs">
+          <button id="sheetTabLesson" class="ui-btn active" type="button">Phone Lesson Guide</button>
+          <button id="sheetTabSettings" class="ui-btn" type="button">PUBG Phone Settings</button>
+        </div>
+        <button id="btnCloseSheet" class="ui-btn icon-only" type="button" aria-label="Close guide">✕</button>
+      </div>
+      <div id="sheetBody" class="sheet-body"></div>
+      <div class="sheet-foot">PC Simulator teaching PUBG Mobile phone gameplay · Illustrative physics &amp; damage model.</div>
+    </aside>
+  </div>
+</div>
+
+<script src="assets/vendor/three.min.js"></script>
+<script src="assets/vendor/GLTFLoader.js"></script>
+<script src="js/core/config.js"></script>
+<script src="js/core/math.js"></script>
+<script src="js/core/storage.js"></script>
+<script src="js/core/dom.js"></script>
+<script src="js/core/state.js"></script>
+<script src="js/sim/ballistics.js"></script>
+<script src="js/sim/targets.js"></script>
+<script src="js/sim/physics.js"></script>
+<script src="js/sim/projectiles.js"></script>
+<script src="js/sim/player.js"></script>
+<script src="js/sim/opponent.js"></script>
+<script src="js/lessons/stages-a-e.js"></script>
+<script src="js/lessons/stages-f-j.js"></script>
+<script src="js/lessons/index.js"></script>
+<script src="js/ui/hud.js"></script>
+<script src="js/ui/quick-controls.js"></script>
+<script src="js/ui/feedback.js"></script>
+<script src="js/ui/sheet.js"></script>
+<script src="js/ui/input.js"></script>
+<script src="js/ui/nav.js"></script>
+<script src="js/render/scene.js"></script>
+<script src="js/render/targets-view.js"></script>
+<script src="js/render/overlays.js"></script>
+<script src="js/render/inset.js"></script>
+<script src="js/render/three3d/config3d.js"></script>
+<script src="js/render/three3d/grip3d.js"></script>
+<script src="js/render/three3d/loader3d.js"></script>
+<script src="js/render/three3d/soldier3d.js"></script>
+<script src="js/render/three3d/weapon3d.js"></script>
+<script src="js/render/three3d/world3d.js"></script>
+<script src="js/render/three3d/panel3d.js"></script>
+<script src="js/render/three3d/main3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

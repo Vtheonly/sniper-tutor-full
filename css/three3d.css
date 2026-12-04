@@ -1,0 +1,139 @@
+/* ============================================================
+   css/three3d.css — 3D layer: WebGL canvas under the 2D overlay
+   canvas, and the "3D Models" side panel with grip sliders.
+   ============================================================ */
+
+#glCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(#3f6a9e, #d9e4ec);
+}
+
+#rangeCanvas { position: relative; z-index: 2; }
+
+/* ---------------- 3D Models panel ---------------- */
+#threePanel {
+  position: absolute;
+  top: 58px;
+  right: 10px;
+  bottom: 12px;
+  width: min(340px, 92vw);
+  z-index: 40;
+  display: none;
+  flex-direction: column;
+  background: rgba(13, 18, 25, 0.96);
+  border: 1px solid rgba(240, 194, 104, 0.25);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  color: #cfd8e3;
+}
+#threePanel.open { display: flex; }
+
+#threePanel .p3-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(240, 194, 104, 0.08);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+}
+#threePanel .p3-close {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: transparent;
+  color: #cfd8e3;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 2px 8px;
+}
+#threePanel .p3-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 16px;
+  font-size: 12px;
+}
+#threePanel .p3-sec { margin-bottom: 14px; }
+#threePanel .p3-title {
+  font-weight: 700;
+  color: #f0c268;
+  margin-bottom: 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+#threePanel .p3-note {
+  color: #8f9aa8;
+  margin-top: 6px;
+  line-height: 1.45;
+}
+#threePanel .p3-status { width: 100%; border-collapse: collapse; }
+#threePanel .p3-status td {
+  padding: 2px 4px 2px 0;
+  border-bottom: 1px dotted rgba(255, 255, 255, 0.08);
+}
+#threePanel .p3-status td:last-child { color: #9fd0a0; text-align: right; }
+#threePanel .p3-err { color: #ff9f6b; }
+
+#threePanel .p3-btnrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+#threePanel .p3-btnrow .mini-btn { font-size: 11px; }
+#threePanel .p3-btnrow .mini-btn.active {
+  border-color: #f0c268;
+  color: #f0c268;
+}
+
+#threePanel .p3-sliders { display: flex; flex-direction: column; gap: 6px; }
+#threePanel .p3-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+}
+#threePanel .p3-cap { color: #b9c4d0; font-size: 11px; }
+#threePanel .p3-axis {
+  display: grid;
+  grid-template-columns: 14px 1fr 64px;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+}
+#threePanel .p3-axis input[type='range'] {
+  width: 100%;
+  height: 14px;
+  accent-color: #f0c268;
+}
+#threePanel .p3-val {
+  color: #9fd0a0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#threePanel .p3-slider input[type='range'] { accent-color: #f0c268; }
+
+#threePanel .p3-credits { margin: 4px 0 0 16px; line-height: 1.5; }
+#threePanel .p3-credits b { color: #e8d9b0; }
+#threePanel code {
+  background: rgba(255, 255, 255, 0.06);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 10.5px;
+}
+
+body.hud-editing #threePanel { display: none; }
+
+@media (max-width: 760px) {
+  #threePanel { top: 52px; width: min(300px, 88vw); }
+}
