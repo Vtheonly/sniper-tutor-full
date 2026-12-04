@@ -113,3 +113,11 @@
   .stage-title { display: none; }
   #topBar { gap: 4px; }
 }
+/* Wrap toolbar groups so every desktop action remains reachable at browser zoom. */
+#topBar { flex-wrap: wrap; }
+#topBar > .bar-group { flex-wrap: wrap; }
+#topBar > .bar-group:last-child { margin-left: auto; }
+@media (max-width: 1400px) {
+  #stageStepper { order: 3; flex-basis: 100%; }
+  .stage-title { max-width: 300px; }
+}

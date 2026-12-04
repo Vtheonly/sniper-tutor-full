@@ -13,6 +13,7 @@
   const kbVec = { x: 0, y: 0 };
   const kbKeys = new Set();
   const pressTimers = new Map();
+  const keyPresses = new Map();
 
   let pcMouseLeftHeld = false;
   let pcSpaceHeld = false;
@@ -38,13 +39,28 @@
     try {
       if (el.playSurface.requestPointerLock) {
         const res = el.playSurface.requestPointerLock();
-        if (res && typeof res.catch === 'function') res.catch(() => {});
-      }
-    } catch { /* fallback drag still works */ }
+        if (res && typeof res.catch === 'function') res.catch(pointerLockFailed);
+      } else { pointerLockFailed(); }
+    } catch { pointerLockFailed(); }
   }
 
+  function pointerLockFailed() {
+    state.pcAimMode = 'drag';
+    ST.ui.syncTopbarControls();
+    ST.ui.updateHudStatus();
+    ST.ui.showFeedback('warn', 'Mouse capture unavailable', 'Drag the range to aim; F scopes and Space fires. You can try Mouse: Lock again from the toolbar.');
+  }
+  document.addEventListener('pointerlockerror', pointerLockFailed);
+
   function clearAllPointers() {
+    const scopeHeld = keyPresses.has('f') || pcScopePressTime > 0 ||
+      [...activePointers.values()].some(ptr => ptr.role === 'scopeBtn');
+    if (scopeHeld && state.scopeMode !== 'tap') state.scoped = false;
+    pcScopePressTime = 0;
+    keyPresses.clear();
     activePointers.clear();
+    pressTimers.clear();
+    state.player.lean = 0;
     pcMouseLeftHeld = false;
     pcSpaceHeld = false;
     joyVec.x = 0; joyVec.y = 0;
@@ -69,11 +85,12 @@
     ignoreFirstLockMove = locked;
     if (!locked) {
       pcMouseLeftHeld = false;
-      if (state.releaseArmed && !pcSpaceHeld) releaseFire(false);
+      clearAllPointers();
     } else {
       activePointers.clear();
     }
     ST.ui.updatePcHints();
+    ST.ui.updateHudStatus();
   });
 
   /* ---------- Pointer Lock mouse events (PC FPS Aim) ---------- */
@@ -96,7 +113,7 @@
         cancelReleaseShot(false);
       } else {
         pcScopePressTime = performance.now();
-        toggleScope(state.scopeMode === 'tap' ? !state.scoped : true);
+        toggleScope(state.scopeMode === 'hold' ? true : !state.scoped);
       }
     }
   });
@@ -108,6 +125,7 @@
       if (state.releaseArmed && !pcSpaceHeld) releaseFire(false);
     } else if (e.button === 2) {
       const held = performance.now() - pcScopePressTime;
+      pcScopePressTime = 0;
       if (state.scopeMode === 'hold' || (state.scopeMode === 'mixed' && held >= 220)) {
         toggleScope(false);
       }
@@ -132,6 +150,8 @@
   el.playSurface.addEventListener('pointerdown', (e) => {
     ST.audio.unlock();
     if (document.pointerLockElement === el.playSurface) return;
+    if (state.sheetOpen) return;
+    if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
     if (e.target.closest('#sideSheet, #editorToolbar, #stageQuickControls, #feedbackBanner, #insetPanel, #threePanel')) return;
     const ctrlEl = e.target.closest('.hud-control');
     if (state.hudEditing) {
@@ -143,7 +163,18 @@
       }
       return;
     }
-    if (ctrlEl) { e.preventDefault(); handleControlDown(e, ctrlEl); return; }
+    if (ctrlEl) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); handleControlDown(e, ctrlEl); return;
+    }
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      e.preventDefault();
+      pressTimers.set(e.pointerId, performance.now());
+      activePointers.set(e.pointerId, { role: 'scopeBtn', lastX: e.clientX, lastY: e.clientY });
+      if (state.releaseArmed) cancelReleaseShot();
+      else toggleScope(state.scopeMode === 'hold' ? true : !state.scoped);
+      return;
+    }
 
     // Open range clicked on PC: enter Mouse Lock if enabled, AND allow drag fallback
     if (e.pointerType === 'mouse' && e.button === 0 && state.pcAimMode === 'lock') {
@@ -171,7 +202,7 @@
     if (id === 'btnScope') {
       pressTimers.set(e.pointerId, performance.now());
       activePointers.set(e.pointerId, { role: 'scopeBtn', lastX: e.clientX, lastY: e.clientY });
-      toggleScope(state.scopeMode === 'tap' ? !state.scoped : true);
+      toggleScope(state.scopeMode === 'hold' ? true : !state.scoped);
       return;
     }
     if (id === 'btnCrouch') { state.player.crouched = !state.player.crouched; ST.ui.updateHudStatus(); return; }
@@ -187,10 +218,13 @@
     if (id === 'btnHeal') { ST.sim.healPlayer(); return; }
     if (id === 'btnFireLeft' || id === 'btnFireRight') {
       pressFire(id === 'btnFireRight', e.pointerId);
+      const ptr = activePointers.get(e.pointerId);
+      if (ptr) { ptr.lastX = e.clientX; ptr.lastY = e.clientY; }
     }
   }
 
   function pressFire(isRight = true, pointerId = null) {
+    if (state.swapTimer > 0) return;
     state.releaseUnscopeTimer = 0;
     if (state.weapon === 'AR') {
       if (pointerId !== null) activePointers.set(pointerId, { role: 'arFire', canRotate: isRight, lastX: 0, lastY: 0 });
@@ -366,7 +400,11 @@
 
   window.addEventListener('keydown', (ev) => {
     const k = keyName(ev);
-    if (ev.target.closest && ev.target.closest('input, textarea, select')) return;
+    // Escape must still close a panel while one of its controls has focus.
+    if (k !== 'Escape' && ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable], button, a')) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (state.hudEditing && k !== 'Escape') return;
+    if (state.sheetOpen && !['g', 'Escape'].includes(k)) return;
     ST.audio.unlock();
 
     const continuous = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'a', 's', 'd'];
@@ -383,7 +421,8 @@
         pressFire(true, null);
         break;
       case 'f':
-        if (!state.hudEditing) toggleScope(!state.scoped);
+        keyPresses.set(k, { started: performance.now(), mode: state.scopeMode });
+        toggleScope(state.scopeMode === 'hold' ? true : !state.scoped);
         break;
       case 'r':
         if (!state.hudEditing) ST.sim.startReload(false);
@@ -394,11 +433,12 @@
           ST.ui.updateHudStatus();
         }
         break;
-      case 'q':
-        if (state.features.peek && !state.hudEditing) setLean(state.player.lean === -1 ? 0 : -1);
-        break;
-      case 'e':
-        if (state.features.peek && !state.hudEditing) setLean(state.player.lean === 1 ? 0 : 1);
+      case 'q': case 'e':
+        if (state.features.peek) {
+          const lean = k === 'q' ? -1 : 1;
+          keyPresses.set(k, { started: performance.now(), mode: state.leanMode, lean });
+          setLean(state.leanMode === 'hold' ? lean : (state.player.lean === lean ? 0 : lean));
+        }
         break;
       case 'v': case '1': case '2':
         if (state.features.weaponSwitch && !state.hudEditing) ST.sim.switchWeapon();
@@ -432,6 +472,8 @@
         else requestPointerLockSafe();
         ST.ui.saveLayoutAndPrefs();
         ST.ui.updatePcHints();
+        ST.ui.syncTopbarControls();
+        ST.ui.updateHudStatus();
         break;
       case '[':
         if (state.stageIndex > 0) ST.app.loadStage(state.stageIndex - 1);
@@ -440,6 +482,8 @@
         if (state.stageIndex < ST.LESSONS.length - 1) ST.app.loadStage(state.stageIndex + 1);
         break;
       case 'Escape':
+        clearAllPointers();
+        exitPointerLock();
         if (state.hudEditing) { ST.nav.toggleHudEditor(false); }
         else if (state.sheetOpen) { ST.nav.closeSheet(); }
         else { ST.ui.hideFeedback(); state.replayActive = false; ST.ui.syncReplayButton(false); }
@@ -456,7 +500,16 @@
         el.joyKnob.style.transform = 'translate(0px, 0px)';
       }
     }
-    if (k === ' ') {
+    const press = keyPresses.get(k);
+    keyPresses.delete(k);
+    if (press && (press.mode === 'hold' || (press.mode === 'mixed' && performance.now() - press.started >= 220))) {
+      if (k === 'f') toggleScope(false);
+      else if (state.player.lean === press.lean) {
+        const other = keyPresses.get(k === 'q' ? 'e' : 'q');
+        setLean(other && other.mode === 'hold' ? other.lean : 0);
+      }
+    }
+    if (k === ' ' && pcSpaceHeld) {
       pcSpaceHeld = false;
       if (state.releaseArmed && !pcMouseLeftHeld) releaseFire(false);
     }

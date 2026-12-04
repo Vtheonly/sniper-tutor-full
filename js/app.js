@@ -7,11 +7,18 @@
   const el = ST.el, state = ST.state;
 
   function loadStage(idx) {
+    ST.input.clearAllPointers();
     state.stageIndex = Math.max(0, Math.min(ST.LESSONS.length - 1, idx));
     const lesson = ST.LESSONS[state.stageIndex];
     state.projectiles = []; state.particles = []; state.uiFx = [];
     state.lastShotReplay = null; state.replayActive = false;
     state.releaseArmed = false;
+    state.reloadTimer = 0; state.reloadDuration = 0; state.swapTimer = 0;
+    state.followThroughTimer = 0; state.releaseUnscopeTimer = 0;
+    state.scopeLerp = 0; state.muzzleFlashTimer = 0;
+    state.ammo = { ...state.maxAmmo };
+    Object.assign(state.recoil, { pitchOffset: 0, yawOffset: 0, visualKick: 0, bloom: 0 });
+    state.player.crouchLerp = 0; state.player.leanLerp = 0;
     state.boltCooldown = 0; state.arCooldown = 0; state.player.healTimer = 0;
     // Bug fix: the original never reset stageMeta between stages, so stale
     // values (pattern, lastPreScopeErrDeg…) leaked across stage switches.
@@ -30,12 +37,12 @@
     ST.ui.updateInsetVisibility();
     ST.ui.updateHudStatus();
     ST.ui.applyHudLayout();
+    ST.ui.updatePcHints();
+    ST.ui.syncTopbarControls();
     if (state.sheetOpen) ST.ui.renderSheetContent();
   }
 
   function stepSimulation(dt) {
-    if (state.boltCooldown > 0) state.boltCooldown = Math.max(0, state.boltCooldown - dt);
-    if (state.arCooldown > 0) state.arCooldown = Math.max(0, state.arCooldown - dt);
     if (state.muzzleFlashTimer > 0) state.muzzleFlashTimer = Math.max(0, state.muzzleFlashTimer - dt);
 
     ST.input.autoFireTick();
@@ -46,6 +53,7 @@
     ST.sim.stepProjectiles(dt);
     ST.sim.stepParticles(dt);
     ST.sim.stepHitEffects(dt);
+    ST.ui.updateHudStatus();
 
     if (state.replayActive && state.lastShotReplay) {
       state.replayTime += dt * 0.18;

@@ -134,7 +134,8 @@
     const moveSpd = (player.crouched ? 2.4 : 4.2) * (state.scopeLerp > 0.4 ? 0.55 : 1.0);
     const mv = ST.input.getMoveVector();
     const mag = Math.hypot(mv.x, mv.y);
-    player.movingSpeed = mag * moveSpd;
+    if (mag > 1) { mv.x /= mag; mv.y /= mag; }
+    player.movingSpeed = Math.min(1, mag) * moveSpd;
     if (mag > 0.05) {
       player.swayPhase += dt * 9;
       const y = player.yaw, fx = Math.sin(y), fz = Math.cos(y), rx = -Math.cos(y), rz = Math.sin(y);
