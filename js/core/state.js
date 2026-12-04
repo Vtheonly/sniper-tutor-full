@@ -41,7 +41,7 @@
     releaseArmed: false, suppressor: false,
     showOverlays: true, showInset: false, insetMode: 'side',
     targetRunning: true,
-    sheetOpen: false, sheetTab: 'lesson',
+    sheetOpen: false, sheetTab: 'lesson', modelsOpen: false,
     hudEditing: false, selectedCtrlId: 'btnFireRight',
     activePreset: savedPrefs.activePreset || 'twoThumb',
     portraitBypassed: false,

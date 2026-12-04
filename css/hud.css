@@ -72,7 +72,7 @@ body.hud-editing .phone-hud-legend,
   touch-action: manipulation;
   cursor: pointer;
 }
-.hud-btn:active { transform: scale(0.94); }
+.hud-btn:active { transform: translate(-50%, -50%) scale(0.94); }
 .hud-btn.is-active {
   border-color: var(--accent);
   color: #fff;
