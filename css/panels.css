@@ -133,6 +133,13 @@
 .inset-tab.active { color: var(--accent-hi); border-color: rgba(232, 165, 59, 0.6); background: rgba(232, 165, 59, 0.12); }
 #insetCanvas { display: block; width: 100%; height: clamp(82px, 20vh, 126px); }
 
+/* Keep the trajectory view between the phone's left and right control clusters. */
+@media (max-width: 960px) and (orientation: landscape) {
+  #insetPanel { left: 26%; right: auto; width: 22vw; max-width: 190px; }
+  #insetTitle { display: none; }
+  #insetCanvas { height: 60px; }
+}
+
 /* --- Bottom dock: stage quick controls + PC keybind strip --- */
 #bottomDock {
   position: absolute;

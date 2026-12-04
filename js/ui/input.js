@@ -21,6 +21,8 @@
   let ignoreFirstLockMove = false;
   let wheelDebounceAt = 0;
 
+  function gameplayBlocked() { return state.sheetOpen || state.hudEditing || state.modelsOpen; }
+
   function isKeyboardMoving() {
     return kbKeys.has('w') || kbKeys.has('a') || kbKeys.has('s') || kbKeys.has('d');
   }
@@ -35,7 +37,7 @@
   }
 
   function requestPointerLockSafe() {
-    if (state.pcAimMode !== 'lock' || state.hudEditing || state.sheetOpen) return;
+    if (state.pcAimMode !== 'lock' || gameplayBlocked()) return;
     try {
       if (el.playSurface.requestPointerLock) {
         const res = el.playSurface.requestPointerLock();
@@ -75,6 +77,10 @@
   }
 
   window.addEventListener('blur', () => { clearAllPointers(); exitPointerLock(); });
+  // Focusing a menu control must also cancel movement already held on the range.
+  window.addEventListener('focusin', (e) => {
+    if (e.target.closest('input, textarea, select, [contenteditable], button, a')) clearAllPointers();
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearAllPointers(); });
   window.addEventListener('orientationchange', () => { clearAllPointers(); setTimeout(ST.app.handleResize, 120); });
   el.playSurface.addEventListener('contextmenu', e => e.preventDefault());
@@ -82,6 +88,7 @@
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === el.playSurface;
     state.pointerLocked = locked;
+    if (locked && gameplayBlocked()) { exitPointerLock(); return; }
     ignoreFirstLockMove = locked;
     if (!locked) {
       pcMouseLeftHeld = false;
@@ -95,7 +102,7 @@
 
   /* ---------- Pointer Lock mouse events (PC FPS Aim) ---------- */
   window.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement !== el.playSurface) return;
+    if (document.pointerLockElement !== el.playSurface || gameplayBlocked()) return;
     if (ignoreFirstLockMove) { ignoreFirstLockMove = false; return; }
     if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
     const isAdsDrag = pcMouseLeftHeld || state.releaseArmed;
@@ -103,7 +110,7 @@
   });
 
   window.addEventListener('mousedown', (e) => {
-    if (document.pointerLockElement !== el.playSurface) return;
+    if (document.pointerLockElement !== el.playSurface || gameplayBlocked()) return;
     ST.audio.unlock();
     if (e.button === 0) {
       pcMouseLeftHeld = true;
@@ -133,7 +140,7 @@
   });
 
   el.playSurface.addEventListener('wheel', (e) => {
-    if (state.hudEditing) return;
+    if (gameplayBlocked()) return;
     if (e.target.closest('#sideSheet, #threePanel')) return;
     const now = performance.now();
     if (now - wheelDebounceAt < 180) return;
@@ -150,9 +157,10 @@
   el.playSurface.addEventListener('pointerdown', (e) => {
     ST.audio.unlock();
     if (document.pointerLockElement === el.playSurface) return;
-    if (state.sheetOpen) return;
+    if (state.sheetOpen || state.modelsOpen) return;
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
     if (e.target.closest('#sideSheet, #editorToolbar, #stageQuickControls, #feedbackBanner, #insetPanel, #threePanel')) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     const ctrlEl = e.target.closest('.hud-control');
     if (state.hudEditing) {
       if (ctrlEl && ctrlEl.dataset.ctrl) {
@@ -169,7 +177,7 @@
     }
     if (e.pointerType === 'mouse' && e.button === 2) {
       e.preventDefault();
-      pressTimers.set(e.pointerId, performance.now());
+      pressTimers.set(e.pointerId, { started: performance.now(), mode: state.scopeMode });
       activePointers.set(e.pointerId, { role: 'scopeBtn', lastX: e.clientX, lastY: e.clientY });
       if (state.releaseArmed) cancelReleaseShot();
       else toggleScope(state.scopeMode === 'hold' ? true : !state.scoped);
@@ -200,7 +208,7 @@
       return;
     }
     if (id === 'btnScope') {
-      pressTimers.set(e.pointerId, performance.now());
+      pressTimers.set(e.pointerId, { started: performance.now(), mode: state.scopeMode });
       activePointers.set(e.pointerId, { role: 'scopeBtn', lastX: e.clientX, lastY: e.clientY });
       toggleScope(state.scopeMode === 'hold' ? true : !state.scoped);
       return;
@@ -209,9 +217,9 @@
     if (id === 'btnReload') { ST.sim.startReload(false); return; }
     if (id === 'btnPeekLeft' || id === 'btnPeekRight') {
       const targetLean = id === 'btnPeekLeft' ? -1 : 1;
-      pressTimers.set(e.pointerId, performance.now());
+      pressTimers.set(e.pointerId, { started: performance.now(), mode: state.leanMode });
       activePointers.set(e.pointerId, { role: 'leanBtn', targetLean, lastX: e.clientX, lastY: e.clientY });
-      setLean(state.leanMode === 'tap' && state.player.lean === targetLean ? 0 : targetLean);
+      setLean(state.leanMode !== 'hold' && state.player.lean === targetLean ? 0 : targetLean);
       return;
     }
     if (id === 'btnWeapon') { ST.sim.switchWeapon(); return; }
@@ -299,15 +307,21 @@
       return;
     }
     if (ptr.role === 'scopeBtn') {
-      const held = performance.now() - (pressTimers.get(e.pointerId) || 0);
+      const press = pressTimers.get(e.pointerId);
+      const held = performance.now() - press.started;
       pressTimers.delete(e.pointerId);
-      if (state.scopeMode === 'hold' || (state.scopeMode === 'mixed' && held >= 220)) toggleScope(false);
+      if (isCancel || press.mode === 'hold' || (press.mode === 'mixed' && held >= 220)) toggleScope(false);
       return;
     }
     if (ptr.role === 'leanBtn') {
-      const held = performance.now() - (pressTimers.get(e.pointerId) || 0);
+      const press = pressTimers.get(e.pointerId);
+      const held = performance.now() - press.started;
       pressTimers.delete(e.pointerId);
-      if (state.leanMode === 'hold' || (state.leanMode === 'mixed' && held >= 220)) setLean(0);
+      if ((isCancel || press.mode === 'hold' || (press.mode === 'mixed' && held >= 220)) && state.player.lean === ptr.targetLean) {
+        const other = [...activePointers.entries()].reverse().find(([id, p]) =>
+          p.role === 'leanBtn' && pressTimers.get(id).mode !== 'tap');
+        setLean(other ? other[1].targetLean : 0);
+      }
       return;
     }
     if (ptr.role === 'releaseFire') {
@@ -383,6 +397,7 @@
   /* ---------- Keyboard controls (PC) ---------- */
   const KEY_AIM_SPEED = 480;
   function keyboardTick(dt) {
+    if (gameplayBlocked()) { kbVec.x = 0; kbVec.y = 0; return; }
     if (kbKeys.has('ArrowLeft')) rotateAimByPixels(-KEY_AIM_SPEED * dt, 0, false);
     if (kbKeys.has('ArrowRight')) rotateAimByPixels(KEY_AIM_SPEED * dt, 0, false);
     if (kbKeys.has('ArrowUp')) rotateAimByPixels(0, -KEY_AIM_SPEED * dt, false);
@@ -405,6 +420,7 @@
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     if (state.hudEditing && k !== 'Escape') return;
     if (state.sheetOpen && !['g', 'Escape'].includes(k)) return;
+    if (state.modelsOpen && k !== 'Escape') return;
     ST.audio.unlock();
 
     const continuous = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'a', 's', 'd'];
@@ -484,7 +500,8 @@
       case 'Escape':
         clearAllPointers();
         exitPointerLock();
-        if (state.hudEditing) { ST.nav.toggleHudEditor(false); }
+        if (state.modelsOpen) { ST.panel3d.close(); }
+        else if (state.hudEditing) { ST.nav.toggleHudEditor(false); }
         else if (state.sheetOpen) { ST.nav.closeSheet(); }
         else { ST.ui.hideFeedback(); state.replayActive = false; ST.ui.syncReplayButton(false); }
         break;
@@ -506,7 +523,7 @@
       if (k === 'f') toggleScope(false);
       else if (state.player.lean === press.lean) {
         const other = keyPresses.get(k === 'q' ? 'e' : 'q');
-        setLean(other && other.mode === 'hold' ? other.lean : 0);
+        setLean(other && other.mode !== 'tap' ? other.lean : 0);
       }
     }
     if (k === ' ' && pcSpaceHeld) {
@@ -516,6 +533,7 @@
   });
 
   function autoFireTick() {
+    if (gameplayBlocked()) return;
     if (state.weapon !== 'AR' || state.arCooldown > 0 || state.swapTimer > 0) return;
     if (pcMouseLeftHeld || pcSpaceHeld) { ST.sim.attemptFireShot(); return; }
     for (const ptr of activePointers.values()) {
@@ -562,7 +580,7 @@
         if (ev.beta === null || ev.gamma === null) return;
         saw = true;
         state.gyroLast = { alpha: ev.alpha || 0, beta: ev.beta, gamma: ev.gamma };
-        if (state.gyroMode === 'off' || (state.gyroMode === 'scope' && !state.scoped)) {
+        if (gameplayBlocked() || state.gyroMode === 'off' || (state.gyroMode === 'scope' && !state.scoped)) {
           state.gyroBaseline = { ...state.gyroLast }; return;
         }
         if (!state.gyroBaseline) { state.gyroBaseline = { ...state.gyroLast }; return; }

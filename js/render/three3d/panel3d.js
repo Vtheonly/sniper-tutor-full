@@ -13,8 +13,32 @@
 
   const SRC_LABEL = {
     local: 'local file (assets/models)',
+    embedded: 'embedded offline model',
     internet: 'internet CDN (jsDelivr)'
   };
+
+  function close() {
+    const panel = document.getElementById('threePanel');
+    const button = document.getElementById('btnModels3D');
+    if (panel.contains(document.activeElement) || document.activeElement === button) document.activeElement.blur();
+    ST.state.modelsOpen = false;
+    panel.classList.remove('open');
+    button.setAttribute('aria-expanded', 'false');
+    const soldier = ST.three3d.getSoldier && ST.three3d.getSoldier();
+    if (soldier) soldier.setPreview(null);
+    panel.querySelectorAll('[data-preview]').forEach(b => b.classList.toggle('active', b.dataset.preview === 'auto'));
+  }
+
+  function open() {
+    ST.nav.closeSheet();
+    ST.nav.toggleHudEditor(false);
+    ST.input.clearAllPointers();
+    ST.input.exitPointerLock();
+    ST.state.modelsOpen = true;
+    document.getElementById('threePanel').classList.add('open');
+    document.getElementById('btnModels3D').setAttribute('aria-expanded', 'true');
+    document.querySelector('#threePanel .p3-close').focus({ preventScroll: true });
+  }
 
   /* vec3 fields: [path, label, min, max, step, unit] */
   const VEC_FIELDS = [
@@ -120,14 +144,14 @@
       '<tr><td>Person</td><td id="p3SrcPerson">' + (ST.three3d.active ? '' : 'loading…') + '</td></tr>' +
       '<tr><td>Sniper rifle</td><td id="p3SrcSR">' + (ST.three3d.active ? '' : 'loading…') + '</td></tr>' +
       '<tr><td>Assault rifle</td><td id="p3SrcAR">' + (ST.three3d.active ? '' : 'loading…') + '</td></tr>' +
-      '<tr><td>Engine</td><td>three.js r147 (CDN)</td></tr>' +
+      '<tr><td>Engine</td><td>three.js r147 (bundled)</td></tr>' +
       (ST.three3d.error ? '<tr><td colspan="2" class="p3-err">3D failed: ' +
         String(ST.three3d.error).replace(/[<>]/g, '') + ' — using 2D fallback</td></tr>' : '') +
       '</tbody></table>';
     body.appendChild(status);
 
     if (ST.three3d.error && ST.three3d.error === 'WebGL unavailable') {
-      panel.classList.add('open');
+      open();
     }
 
     /* --- render controls --- */
@@ -141,7 +165,6 @@
     btnToggle.textContent = ST.three3d.enabled ? '3D render: ON' : '3D render: OFF';
     btnToggle.addEventListener('click', () => {
       ST.three3d.toggle();
-      syncToggleState();
     });
     render.appendChild(btnToggle);
     render.insertAdjacentHTML('beforeend',
@@ -159,14 +182,13 @@
       ['auto', 'Auto (game)'], ['idle', 'Idle'], ['walk', 'Walk'],
       ['run', 'Run'], ['tpose', 'T-pose']
     ];
-    let cur = 'auto';
     for (const [kind, lbl] of ANIMS) {
       const b = document.createElement('button');
       b.className = 'mini-btn' + (kind === 'auto' ? ' active' : '');
       b.type = 'button';
+      b.dataset.preview = kind;
       b.textContent = lbl;
       b.addEventListener('click', () => {
-        cur = kind;
         const s = ST.three3d.getSoldier && ST.three3d.getSoldier();
         if (s) s.setPreview(kind === 'auto' ? null : kind);
         animRow.querySelectorAll('.mini-btn').forEach((x) => x.classList.remove('active'));
@@ -204,7 +226,6 @@
       const open = panel.classList.contains('open');
       init();
       panel.classList.toggle('open', open);
-      syncToggleState();
     });
     const btnExport = document.createElement('button');
     btnExport.className = 'mini-btn'; btnExport.type = 'button';
@@ -250,19 +271,20 @@
     if (!init._wired) {
       init._wired = true;
       const btnClose = panel.querySelector('.p3-close');
-      if (btnClose) btnClose.addEventListener('click', () => panel.classList.remove('open'));
+      if (btnClose) btnClose.addEventListener('click', close);
       const btnModels = document.getElementById('btnModels3D');
       if (btnModels) btnModels.addEventListener('click', () => {
-        panel.classList.toggle('open');
+        ST.state.modelsOpen ? close() : open();
       });
       const btnTop3D = document.getElementById('btn3D');
       if (btnTop3D) btnTop3D.addEventListener('click', () => {
+        btnTop3D.blur();
         ST.three3d.toggle();
-        syncToggleState();
       });
     }
 
     ST.panel3d = {
+      open, close,
       onProgress(key, tag, loaded, total) {
         const cells = {
           person: document.getElementById('p3SrcPerson'),
@@ -295,6 +317,11 @@
       }
     };
     ST.panel3d.syncToggleState();
+    if (ST.three3d.active) ST.panel3d.onReady({
+      person: { sourceUsed: ST.three3d.stats.sourcePerson },
+      SR: { sourceUsed: ST.three3d.stats.sourceSR },
+      AR: { sourceUsed: ST.three3d.stats.sourceAR }
+    });
   }
 
   /* top-bar render toggle button */

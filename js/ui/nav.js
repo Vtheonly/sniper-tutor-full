@@ -33,6 +33,8 @@
   }
 
   function openSheet() {
+    if (ST.panel3d) ST.panel3d.close();
+    toggleHudEditor(false);
     ST.input.clearAllPointers();
     ST.input.exitPointerLock();
     state.sheetOpen = true;
@@ -53,6 +55,10 @@
 
   function toggleHudEditor(force) {
     const want = force === undefined ? !state.hudEditing : !!force;
+    if (want) {
+      if (ST.panel3d) ST.panel3d.close();
+      closeSheet();
+    }
     if (want) { ST.input.clearAllPointers(); ST.input.exitPointerLock(); }
     if (!want && el.editorToolbar.contains(document.activeElement)) document.activeElement.blur();
     state.hudEditing = want;

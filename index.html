@@ -17,8 +17,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0d1219" />
   <title>PUBG Mobile Sniping Tutor — PC Practice for Phone Gameplay</title>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
-  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <link rel="stylesheet" href="assets/vendor/katex/katex.min.css" />
   <link rel="stylesheet" href="css/base.css" />
   <link rel="stylesheet" href="css/topbar.css" />
   <link rel="stylesheet" href="css/hud.css" />
@@ -45,7 +44,7 @@
       <button id="btnSheet" class="ui-btn" type="button" title="Phone gameplay lesson guide &amp; PUBG settings (G)">Guide (G)</button>
       <button id="btnHudEdit" class="ui-btn" type="button" title="Customize Phone HUD layout">Phone Layout</button>
       <button id="btn3D" class="ui-btn primary" type="button" title="Toggle 3D rendering">3D</button>
-      <button id="btnModels3D" class="ui-btn" type="button" title="3D models &amp; grip calibration">Models</button>
+      <button id="btnModels3D" class="ui-btn" type="button" aria-controls="threePanel" aria-expanded="false" title="3D models &amp; grip calibration">Models</button>
     </div>
   </header>
 
@@ -260,6 +259,7 @@
   </div>
 </div>
 
+<script src="assets/vendor/katex/katex.min.js"></script>
 <script src="assets/vendor/three.min.js"></script>
 <script src="assets/vendor/GLTFLoader.js"></script>
 <script src="js/core/config.js"></script>
