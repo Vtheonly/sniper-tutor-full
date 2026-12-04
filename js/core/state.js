@@ -1,60 +1,58 @@
 /* ============================================================
-   core/dom.js — cached DOM references + canvas contexts
+   core/state.js — central application state
    ============================================================ */
 (function (root) {
   'use strict';
   const ST = root.ST = root.ST || {};
-  const byId = (id) => document.getElementById(id);
+  const { safeLoad } = ST.storage;
 
-  ST.el = {
-    workspace: byId('workspace'),
-    playSurface: byId('playSurface'),
-    canvas: byId('rangeCanvas'),
-    insetPanel: byId('insetPanel'),
-    insetCanvas: byId('insetCanvas'),
-    tabSide: byId('tabSide'), tabTop: byId('tabTop'), btnCloseInset: byId('btnCloseInset'),
-    btnPrev: byId('btnPrev'), btnNext: byId('btnNext'),
-    btnRetry: byId('btnRetry'), btnReset: byId('btnReset'),
-    btnAimMode: byId('btnAimMode'), btnPhoneHud: byId('btnPhoneHud'), btnMute: byId('btnMute'),
-    btnSheet: byId('btnSheet'), btnHudEdit: byId('btnHudEdit'),
-    stageBadge: byId('stageBadge'), stageTitle: byId('stageTitle'), stageStepper: byId('stageStepper'),
-    instructionPill: byId('instructionPill'), instructionText: byId('instructionText'),
-    feedbackBanner: byId('feedbackBanner'),
-    fbTitle: byId('fbTitle'), fbBody: byId('fbBody'), fbGlyph: byId('fbGlyph'),
-    btnReplay: byId('btnReplay'), btnDismissFb: byId('btnDismissFb'),
-    stageQuickControls: byId('stageQuickControls'), pcKeyStrip: byId('pcKeyStrip'),
-    sideSheet: byId('sideSheet'),
-    sheetTabLesson: byId('sheetTabLesson'), sheetTabSettings: byId('sheetTabSettings'),
-    btnCloseSheet: byId('btnCloseSheet'), sheetBody: byId('sheetBody'),
-    editorToolbar: byId('editorToolbar'), edPreset2: byId('edPreset2'),
-    edPreset3: byId('edPreset3'), edRestore: byId('edRestore'), edDone: byId('edDone'),
-    edSelectedLabel: byId('edSelectedLabel'), edSize: byId('edSize'),
-    edOpacity: byId('edOpacity'), edToggleLeftFire: byId('edToggleLeftFire'),
-    portraitGuard: byId('portraitGuard'), btnPortraitFallback: byId('btnPortraitFallback'),
-    txtWeapon: byId('txtWeapon'), txtAmmo: byId('txtAmmo'), txtModeTag: byId('txtModeTag'),
-    gunProgressWrap: byId('gunProgressWrap'), gunProgressFill: byId('gunProgressFill'),
-    pillPcAim: byId('pillPcAim'), txtPcAim: byId('txtPcAim'),
-    pillHealth: byId('pillHealth'), hpFill: byId('hpFill'), txtHp: byId('txtHp'),
-    pillExposure: byId('pillExposure'), txtExposure: byId('txtExposure'),
-    hudLayer: byId('hudLayer'),
-    joyMove: byId('joyMove'), joyKnob: byId('joyKnob'),
-    btnFireLeft: byId('btnFireLeft'), btnFireRight: byId('btnFireRight'),
-    btnScope: byId('btnScope'), lblScope: byId('lblScope'),
-    btnCrouch: byId('btnCrouch'),
-    btnReload: byId('btnReload'), lblReload: byId('lblReload'),
-    btnPeekLeft: byId('btnPeekLeft'),
-    btnPeekRight: byId('btnPeekRight'), btnWeapon: byId('btnWeapon'), lblWeapon: byId('lblWeapon'),
-    btnHeal: byId('btnHeal'), btnCancelRelease: byId('btnCancelRelease'),
-    btnRecenterGyro: byId('btnRecenterGyro')
-  };
+  const savedPrefs = safeLoad(ST.STORAGE_KEY_PREFS, {});
+  const savedLayout = safeLoad(ST.STORAGE_KEY_LAYOUT, null);
 
-  ST.ctx = ST.el.canvas.getContext('2d');
-  ST.insetCtx = ST.el.insetCanvas.getContext('2d');
-
-  ST.CTRL_ELS = {
-    joyMove: ST.el.joyMove, btnFireLeft: ST.el.btnFireLeft, btnFireRight: ST.el.btnFireRight,
-    btnScope: ST.el.btnScope, btnCrouch: ST.el.btnCrouch, btnReload: ST.el.btnReload,
-    btnPeekLeft: ST.el.btnPeekLeft, btnPeekRight: ST.el.btnPeekRight,
-    btnWeapon: ST.el.btnWeapon, btnHeal: ST.el.btnHeal
+  ST.state = {
+    stageIndex: 0,
+    player: {
+      x: 0, z: -1.2, yaw: 0, pitch: 0.01,
+      crouched: false, crouchLerp: 0, lean: 0, leanLerp: 0,
+      hp: 100, healTimer: 0, swayPhase: 0, movingSpeed: 0
+    },
+    viewMode: 'TPP', weapon: 'SR', boltCooldown: 0, arCooldown: 0,
+    ammo: { SR: ST.SIM_PHYSICS.srMagSize, AR: ST.SIM_PHYSICS.arMagSize },
+    maxAmmo: { SR: ST.SIM_PHYSICS.srMagSize, AR: ST.SIM_PHYSICS.arMagSize },
+    reloadTimer: 0, reloadDuration: 0, swapTimer: 0,
+    followThroughTimer: 0, boltSoundPlayed: false, releaseUnscopeTimer: 0,
+    scopeLerp: 0,
+    recoil: { pitchOffset: 0, yawOffset: 0, visualKick: 0, bloom: 0 },
+    pcAimMode: savedPrefs.pcAimMode === 'drag' ? 'drag' : 'lock',
+    pointerLocked: false, phoneHudMode: savedPrefs.phoneHudMode || 'dim',
+    muted: !!savedPrefs.muted,
+    scoped: false, scopeMag: 8,
+    scopeMode: savedPrefs.scopeMode || 'tap',
+    fireMode: savedPrefs.fireMode || 'tap',
+    leanMode: savedPrefs.leanMode || 'tap',
+    peekOpensScope: !!savedPrefs.peekOpensScope,
+    camRotWhileAds: savedPrefs.camRotWhileAds ?? true,
+    camRotWhileLean: savedPrefs.camRotWhileLean ?? false,
+    scopeSens: savedPrefs.scopeSens ?? 0.65,
+    cameraSens: savedPrefs.cameraSens ?? 0.85,
+    adsSens: savedPrefs.adsSens ?? 0.65,
+    gyroMode: 'off', gyroSens: savedPrefs.gyroSens ?? 0.90,
+    gyroBaseline: null, gyroLast: null,
+    releaseArmed: false, suppressor: false,
+    showOverlays: true, showInset: false, insetMode: 'side',
+    targetRunning: true,
+    sheetOpen: false, sheetTab: 'lesson',
+    hudEditing: false, selectedCtrlId: 'btnFireRight',
+    activePreset: savedPrefs.activePreset || 'twoThumb',
+    portraitBypassed: false,
+    features: { crouch: false, peek: false, weaponSwitch: false, heal: false, opponentFire: false, insetAllowed: false },
+    targets: [], projectiles: [], particles: [],
+    uiFx: [],                 // transient screen effects: hit markers, floating damage numbers
+    muzzleFlashTimer: 0, sightBlocked: false,
+    opponent: { exposureTimer: 0, warnThreshold: 2.5, lastPeekBucket: null, repeatCount: 0, alertText: 'COVERED' },
+    lastShotReplay: null, replayActive: false, replayTime: 0,
+    stageMeta: {},
+    challengeStats: { shots: 0, hits: 0, headshots: 0, preScopeOffsets: [], exposures: [], coverBlockedShots: 0 },
+    layout: JSON.parse(JSON.stringify(Object.assign({}, ST.PRESET_LAYOUTS.twoThumb, savedLayout || {})))
   };
 })(typeof window !== 'undefined' ? window : globalThis);

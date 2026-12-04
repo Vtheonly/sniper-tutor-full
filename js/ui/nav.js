@@ -33,6 +33,7 @@
   }
 
   function openSheet() {
+    ST.input.clearAllPointers();
     ST.input.exitPointerLock();
     state.sheetOpen = true;
     el.sideSheet.classList.add('open');
@@ -51,7 +52,7 @@
 
   function toggleHudEditor(force) {
     const want = force === undefined ? !state.hudEditing : !!force;
-    if (want) ST.input.exitPointerLock();
+    if (want) { ST.input.clearAllPointers(); ST.input.exitPointerLock(); }
     state.hudEditing = want;
     el.editorToolbar.classList.toggle('visible', state.hudEditing);
     el.btnHudEdit.classList.toggle('active', state.hudEditing);
@@ -75,6 +76,8 @@
         if (state.pcAimMode === 'drag') ST.input.exitPointerLock();
         ST.ui.saveLayoutAndPrefs();
         ST.ui.updatePcHints();
+        ST.ui.syncTopbarControls();
+        ST.ui.updateHudStatus();
       });
     }
     if (el.btnPhoneHud) {
@@ -84,6 +87,8 @@
         ST.ui.saveLayoutAndPrefs();
         ST.ui.applyHudLayout();
         ST.ui.updatePcHints();
+        ST.ui.syncTopbarControls();
+        ST.ui.updateHudStatus();
       });
     }
     if (el.btnMute) {
@@ -91,6 +96,8 @@
         state.muted = !state.muted;
         ST.ui.saveLayoutAndPrefs();
         ST.ui.updatePcHints();
+        ST.ui.syncTopbarControls();
+        ST.ui.updateHudStatus();
       });
     }
 

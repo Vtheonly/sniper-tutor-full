@@ -38,13 +38,23 @@
     try {
       if (el.playSurface.requestPointerLock) {
         const res = el.playSurface.requestPointerLock();
-        if (res && typeof res.catch === 'function') res.catch(() => {});
-      }
-    } catch { /* fallback drag still works */ }
+        if (res && typeof res.catch === 'function') res.catch(pointerLockFailed);
+      } else { pointerLockFailed(); }
+    } catch { pointerLockFailed(); }
   }
+
+  function pointerLockFailed() {
+    state.pcAimMode = 'drag';
+    ST.ui.syncTopbarControls();
+    ST.ui.updateHudStatus();
+    ST.ui.showFeedback('warn', 'Mouse capture unavailable', 'Drag the range to aim; F scopes and Space fires. You can try Mouse: Lock again from the toolbar.');
+  }
+  document.addEventListener('pointerlockerror', pointerLockFailed);
 
   function clearAllPointers() {
     activePointers.clear();
+    pressTimers.clear();
+    state.player.lean = 0;
     pcMouseLeftHeld = false;
     pcSpaceHeld = false;
     joyVec.x = 0; joyVec.y = 0;
@@ -69,11 +79,12 @@
     ignoreFirstLockMove = locked;
     if (!locked) {
       pcMouseLeftHeld = false;
-      if (state.releaseArmed && !pcSpaceHeld) releaseFire(false);
+      clearAllPointers();
     } else {
       activePointers.clear();
     }
     ST.ui.updatePcHints();
+    ST.ui.updateHudStatus();
   });
 
   /* ---------- Pointer Lock mouse events (PC FPS Aim) ---------- */
@@ -144,6 +155,14 @@
       return;
     }
     if (ctrlEl) { e.preventDefault(); handleControlDown(e, ctrlEl); return; }
+    if (e.pointerType === 'mouse' && e.button === 2) {
+      e.preventDefault();
+      pressTimers.set(e.pointerId, performance.now());
+      activePointers.set(e.pointerId, { role: 'scopeBtn', lastX: e.clientX, lastY: e.clientY });
+      if (state.releaseArmed) cancelReleaseShot();
+      else toggleScope(state.scopeMode === 'tap' ? !state.scoped : true);
+      return;
+    }
 
     // Open range clicked on PC: enter Mouse Lock if enabled, AND allow drag fallback
     if (e.pointerType === 'mouse' && e.button === 0 && state.pcAimMode === 'lock') {
@@ -187,6 +206,8 @@
     if (id === 'btnHeal') { ST.sim.healPlayer(); return; }
     if (id === 'btnFireLeft' || id === 'btnFireRight') {
       pressFire(id === 'btnFireRight', e.pointerId);
+      const ptr = activePointers.get(e.pointerId);
+      if (ptr) { ptr.lastX = e.clientX; ptr.lastY = e.clientY; }
     }
   }
 
@@ -366,7 +387,8 @@
 
   window.addEventListener('keydown', (ev) => {
     const k = keyName(ev);
-    if (ev.target.closest && ev.target.closest('input, textarea, select')) return;
+    if (ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable], button, a')) return;
+    if (state.sheetOpen && !['g', 'Escape'].includes(k)) return;
     ST.audio.unlock();
 
     const continuous = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'w', 'a', 's', 'd'];
@@ -432,6 +454,8 @@
         else requestPointerLockSafe();
         ST.ui.saveLayoutAndPrefs();
         ST.ui.updatePcHints();
+        ST.ui.syncTopbarControls();
+        ST.ui.updateHudStatus();
         break;
       case '[':
         if (state.stageIndex > 0) ST.app.loadStage(state.stageIndex - 1);
@@ -440,6 +464,8 @@
         if (state.stageIndex < ST.LESSONS.length - 1) ST.app.loadStage(state.stageIndex + 1);
         break;
       case 'Escape':
+        clearAllPointers();
+        exitPointerLock();
         if (state.hudEditing) { ST.nav.toggleHudEditor(false); }
         else if (state.sheetOpen) { ST.nav.closeSheet(); }
         else { ST.ui.hideFeedback(); state.replayActive = false; ST.ui.syncReplayButton(false); }

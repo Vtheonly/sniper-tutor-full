@@ -113,7 +113,7 @@ ok(zoneMiss === null, 'zone: wide segment misses');
 section('HUD presets');
 for (const [name, preset] of Object.entries(ST.PRESET_LAYOUTS)) {
   const ids = Object.keys(preset);
-  ok(ids.length === 9, `preset ${name} defines 9 controls`);
+  ok(ids.length === 10, `preset ${name} defines 10 controls`);
   ok(ids.every(id => preset[id].xPct >= 0 && preset[id].xPct <= 100 && preset[id].yPct >= 0 && preset[id].yPct <= 100), `preset ${name} coordinates within 0-100%`);
   ok(ids.every(id => preset[id].size >= 44 && preset[id].opacity > 0 && preset[id].opacity <= 1), `preset ${name} sizes/opacity valid`);
 }
@@ -170,7 +170,9 @@ ok(fwdUp.x > 0 && fwdUp.x * right0.x < 0,
     player: { x: 0, z: 0, yaw: 0, pitch: 0, crouched: false, lean: 0,
               leanLerp: 0, crouchLerp: 0, hp: 100, healTimer: 0,
               swayPhase: 0, movingSpeed: 0 },
-    scoped: false
+    scoped: false, scopeLerp: 0, weapon: 'SR',
+    recoil: { pitchOffset: 0, yawOffset: 0, visualKick: 0, bloom: 0 },
+    arCooldown: 0, boltCooldown: 0
   };
   ST.input = { getMoveVector: () => ({ x: 1, y: 0 }) };
   ST.ui = { updateHudStatus() {}, showFeedback() {} };
