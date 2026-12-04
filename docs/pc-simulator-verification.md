@@ -11,7 +11,7 @@
 
 ## Changes
 
-Published implementation: `08948b551f9bba8e5ce2038ff2be4cc797392db5` (`Complete PC controls, mobile regressions and synchronized offline delivery`). The delivery pull request records the verification and final merged commit IDs.
+Published implementation: `08948b551f9bba8e5ce2038ff2be4cc797392db5`. Subsequent verification commits synchronize the capture warmup with the pointer-lock handler. The delivery pull request records all published commit IDs.
 
 - Models now cancels held movement/fire/scope inputs, exits mouse capture, blocks gameplay keyboard/mouse/wheel/gyro input, and closes with Escape or its close button. Closing releases panel focus and restores normal range input.
 - Guide, Phone Layout and Models close one another when opened, preventing a hidden panel from retaining control. Focusing menu controls also cancels previously held gameplay inputs.
@@ -28,7 +28,7 @@ Published implementation: `08948b551f9bba8e5ce2038ff2be4cc797392db5` (`Complete 
 | Area | Evidence |
 | --- | --- |
 | Unit checks | 84 passed: math, raycasts, ballistics, damage, target zones, presets, optics, model registry, control direction, grip parsing/merging/export |
-| Local browser result | 958 assertions passed across the complete desktop and mobile suite; no runtime/console errors |
+| Local browser result | 960 assertions passed across the complete desktop and mobile suite; no runtime/console errors |
 | Desktop editions | Modular HTTP page and standalone `file://` page |
 | Desktop interaction | Real mouse capture/fire/scope/Escape, drag aim, arrow aiming, WASD movement, normalized diagonal speed, crouch, AR automatic fire, reload, weapon-switch/release-shot gating |
 | Mouse camera | Drag motion is checked end to end. Captured motion is sampled during its real mousemove event because headless CDP adds synthetic reverse cursor-warp events |
@@ -44,7 +44,7 @@ Published implementation: `08948b551f9bba8e5ce2038ff2be4cc797392db5` (`Complete 
 | Synchronization | `npm run build:check` passes; rebuilding produces the same committed file |
 | CI | The PR and final main commit run the same unit, artifact and browser checks. SHA-bound results are available in GitHub Actions and the delivery PR |
 
-Local browser verification uses Chromium 158 with software WebGL. GitHub Actions installs the Chromium version pinned by Playwright 1.61.1. The full browser runner writes its actual assertion count and tested viewport matrix to `test-results/browser-summary.json`; no scenarios are skipped or retried to hide failures.
+Local browser verification uses Chromium 158 with software WebGL. GitHub Actions installs the Chromium version pinned by Playwright 1.61.1. The full browser runner writes its actual assertion count and tested viewport matrix to `test-results/browser-summary.json`; no scenarios are skipped or retried to hide failures. The first publication run exposed a capture-test setup race: it asserted rotation on the intentionally ignored first captured mouse event. The test now waits for the pointer-lock handler and verifies delivery of that warmup event before asserting camera rotation.
 
 Reproduce with:
 

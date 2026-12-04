@@ -50,7 +50,15 @@ const base = path.resolve(__dirname, '..');
       await page.evaluate(() => ST.app.loadStage(0));
       // Real pointer lock: mouse fire and RMB ADS, then Esc returns the cursor.
       await page.mouse.click(600, 300);
-      await page.waitForFunction(() => document.pointerLockElement === ST.el.playSurface);
+      await page.waitForFunction(() => ST.state.pointerLocked && document.pointerLockElement === ST.el.playSurface);
+      // The app deliberately ignores the first captured event to prevent a jump.
+      // Wait for its handler, then consume that event before asserting rotation.
+      await page.evaluate(() => {
+        window.lockWarmupSeen = false;
+        window.addEventListener('mousemove', () => { window.lockWarmupSeen = true; }, { once: true });
+      });
+      await page.mouse.move(10, 5); await page.clock.runFor(32);
+      assert.equal(await page.evaluate(() => window.lockWarmupSeen), true, 'First captured mouse event was delivered');
       const capturedYaw = await page.evaluate(() => {
         window.capturedMove = null;
         window.captureMotion = e => {
