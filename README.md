@@ -23,6 +23,8 @@ Click the range to capture the mouse. **Esc** frees your cursor. If capture is u
 | M | Switch mouse capture / drag |
 | [ / ] | Previous / next lesson |
 
+F and Q/E follow the selected phone Tap, Hold, or Mixed mode. Mixed uses a short press to toggle and a longer press to hold. Esc cancels held inputs and closes the guide or layout editor.
+
 Phone HUD controls, phone settings, and finger placement explanations remain available. **Phone Layout** edits the simulated phone controls with your mouse.
 
 ## Development
